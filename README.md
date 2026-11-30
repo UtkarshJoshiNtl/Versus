@@ -1,15 +1,9 @@
-# VERSUS // Structure Arena
+# VERSUS 
 
 A head-to-head comparison harness for spatial data structures. Two simulation
-panels run the **same scenario with the same seed** — evolution is identical by
-construction — but each panel is driven by a *different* strategy. The faster
-structure simply completes more simulation steps per second. Watch the
-`st/s` readouts diverge in real time.
-
-![orbital kessler](assets/orbital_kessler.png)
-
-*Orbital physics — Kessler syndrome debris field. Left: KD-tree, right: brute
-force. Same orbits, wildly different cost per step.*
+panels run the **same scenario with the same seed** so evolution is identical by
+construction but each panel is driven by a different strategy. The faster
+structure simply completes more simulation steps per second. 
 
 ## Scenes
 
@@ -27,9 +21,19 @@ force. Same orbits, wildly different cost per step.*
 | cellular_biology | `frontier_dirty` (visit only cells adjacent to last gen's changes), `tile_skipper` (16×16 active tiles), `brute_grid` (full scan) |
 | reaction_chemistry | `cell_list` (27-cell probe), `sweep_prune` (x-sorted sweep), `brute_force` |
 
-Every strategy in a scene produces **bit-identical evolution** — verified by a
-state hash in `--bench` (`PARITY OK`). Only the cost of *finding* the work
-differs.
+![orbital kessler](assets/orbital_kessler.png)
+
+*Orbital physics — Kessler syndrome debris field. Left: KD-tree, right: brute
+force. Same orbits, wildly different cost per step.*
+
+![reaction chemistry](assets/chem_dense.png)
+
+*Dense-core reaction vessel — cell_list probes 27 neighboring grid cells per
+particle instead of all n² pairs.*
+
+![brian's brain](assets/bio_brain.gif)
+
+*Brian's Brain CA evolving — refractory states visible as dim cells.*
 
 ## Benchmark (30 steps/scenario, same seed)
 
@@ -46,39 +50,15 @@ reaction_chemistry fuel-rich        cell_list       brute_force     17.8 / 17.9 
 reaction_chemistry dense-core       cell_list       brute_force     26.2 / 33.1     x1.3
 ```
 
-All pairs: **PARITY OK**.
-
-![cellular biology](assets/bio_growth.png)
-
-*Growth-decay energy field — frontier_dirty only visits cells near active
-fronts, so it stays cheap even as the pattern fills the grid.*
-
-![reaction chemistry](assets/chem_dense.png)
-
-*Dense-core reaction vessel — cell_list probes 27 neighboring grid cells per
-particle instead of all n² pairs.*
-
-![brian's brain](assets/bio_brain.gif)
-
-*Brian's Brain CA evolving — refractory states visible as dim cells.*
-
 ## GUI (Windows)
-
+```
+ make win    # versus.exe via mingw-w64
 `versus.exe` — native Win32, arcade theme:
-
-- **START / STOP / RESET** — transport controls
-- **Knob** (or mouse wheel, or keys `1`–`3`) — switch scene
-- **Scenario combo** — switch sub-scenario
-- **Speed fader** — `0.1×` to `8×` simulation rate
-- **TUNABLES** — per-scene parameters (`dt`, `threshold`, `mu`, `reaction_dist`)
-  with hover tooltips; applied to both panels
-- **P1 / P2 panels** — strategy picker per panel, live `st/s`, events, work
-  units, and per-step cost
-- `SPACE` pause · `ESC` quit
-
+```
 ## CLI
 
 ```
+make        # Linux binary (headless: --bench / --shot / --list-scenes)
 versus --list-scenes                     # scenes, scenarios, strategies, params
 versus --bench [--steps N]               # headless benchmark, all scenes
 versus --scene kessler --bench           # one scenario
@@ -87,13 +67,6 @@ versus --scene cellular_biology --scenario highlife \
 versus --scene reaction_chemistry --dt 0.02 --reaction_dist 0.05
 versus --shot out --scene orbital_physics --scenario kessler --steps 250   # PPM render
 versus --shot seq --shot-frames 16 --shot-every 12                          # frame sequence
-```
-
-## Build
-
-```
-make        # Linux binary (headless: --bench / --shot / --list-scenes)
-make win    # versus.exe via mingw-w64
 ```
 
 ## Architecture
@@ -105,6 +78,3 @@ make win    # versus.exe via mingw-w64
 - `src/scenes/<scene>/` — self-contained scene: `scene.c` + `data_structures/`
 - `src/gui/win32_ui.c` — Win32 front-end (owner-drawn arcade theme)
 - `src/main.c` — CLI parsing, `--bench`, `--shot`, GUI wiring
-
-Adding a scene = one directory + one registry line. Adding a strategy = one
-file in `data_structures/` + one vtable entry.
