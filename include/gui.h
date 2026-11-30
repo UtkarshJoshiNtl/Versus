@@ -1,29 +1,33 @@
 /*
- * gui.h - platform GUI entry point.
+ * gui.h - platform GUI entry point (Win32 only; SDL removed).
  *
- * Two implementations share this interface:
- *   - src/viz.c       SDL2 window  (Linux / macOS)
- *   - src/win32_ui.c  native Win32 controls + GDI (Windows)
- *
- * Both drive the same Sim objects and the same reset callback.
+ * The GUI drives two Sim panels. It owns scene/scenario selection UI and
+ * calls back into main.c when the selection changes so main can rebuild
+ * the Sim objects.
  */
 #ifndef GUI_H
 #define GUI_H
 
-#include "sim.h"
+#include "simulation.h"
 
 typedef struct {
-    const char *scene_name;
-    double      budget_ms;   /* per-panel compute budget per frame */
-    int         max_frames;  /* 0 = run until closed */
-    int         vsync;       /* SDL only */
-    const char *shot_path;   /* SDL only: save a BMP of the final frame */
+    double      budget_ms;    /* per-panel compute budget per frame */
+    int         max_frames;   /* 0 = run until closed */
+
+    /* initial selection (indices into registry / scene scenarios) */
+    int         scene_idx;
+    int         scenario_idx;
+    const char *engine_left;  /* strategy names; NULL = scene default */
+    const char *engine_right;
+
+    /* Reset button: rebuild both panels with current selection + seed */
     void      (*on_reset)(void *ud);
     void       *reset_ud;
 
-    /* initial engine selection (panel captions + picker defaults) */
-    EngineType  engine_left;
-    EngineType  engine_right;
+    /* Scene knob / scenario combo changed: rebuild both panels.
+     * scene_idx/scenario_idx are the NEW selection. */
+    void      (*on_rebuild)(int scene_idx, int scenario_idx, void *ud);
+    void       *rebuild_ud;
 } GuiOptions;
 
 /* Returns 0 on clean exit, non-zero if the UI could not be created. */

@@ -1,112 +1,110 @@
-# Versus
+# VERSUS // Structure Arena
 
-This project compares several ways to find nearby pairs of moving objects. The same starting scene is shown in two panels, with a different spatial data structure selected for each one.
+A head-to-head comparison harness for spatial data structures. Two simulation
+panels run the **same scenario with the same seed** — evolution is identical by
+construction — but each panel is driven by a *different* strategy. The faster
+structure simply completes more simulation steps per second. Watch the
+`st/s` readouts diverge in real time.
 
-Each panel advances independently. A faster engine can complete more simulation
-steps while the slower one is still working, which makes the difference easy to
-see in the live view. The step counts are therefore expected to differ. Use the
-benchmark when you want both engines to process the same fixed number of steps
-and compare their measured screening time.
+![orbital kessler](assets/orbital_kessler.png)
 
-The simulation uses simple central-gravity orbits and checks for close
-approaches (conjunctions) and collisions. It is a small visual demonstration;
-it is not intended to model real spacecraft or a full N-body gravity problem.
+*Orbital physics — Kessler syndrome debris field. Left: KD-tree, right: brute
+force. Same orbits, wildly different cost per step.*
 
-## What the project compares
+## Scenes
 
-| Structure | How it is used |
+| Scene | Workload | Sub-scenarios |
+|---|---|---|
+| `orbital_physics` | N-body gravity + close-encounter detection | `close-encounter`, `debris-field`, `kessler` |
+| `cellular_biology` | 2D cellular automata, dirty-frontier tracking | `brians-brain`, `growth-decay`, `highlife` |
+| `reaction_chemistry` | 3D particle reactions (A+B→C) | `mix`, `fuel-rich`, `dense-core` |
+
+## Strategies under test
+
+| Scene | Strategies |
 |---|---|
-| KD-tree | Splits 3D space into regions to skip distant objects. |
-| Brute force | Checks every possible pair; serves as the simple baseline. |
-| Uniform grid | Groups objects into cells and checks nearby cells. |
-| Loose octree | Subdivides 3D space into nested regions. |
-| AABB BVH | Groups objects in bounding boxes to prune pair checks. |
+| orbital_physics | `kd` (median-split KD-tree), `spatial_hash` (uniform grid), `brute_force` |
+| cellular_biology | `frontier_dirty` (visit only cells adjacent to last gen's changes), `tile_skipper` (16×16 active tiles), `brute_grid` (full scan) |
+| reaction_chemistry | `cell_list` (27-cell probe), `sweep_prune` (x-sorted sweep), `brute_force` |
 
-The simulation core uses a catalog to track objects, applies simple motion,
-and passes nearby-pair screening through a shared engine interface. The Windows
-front end uses native Win32 controls and GDI; the SDL front end is available on
-Linux and macOS.
+Every strategy in a scene produces **bit-identical evolution** — verified by a
+state hash in `--bench` (`PARITY OK`). Only the cost of *finding* the work
+differs.
 
-## Build and run
+## Benchmark (30 steps/scenario, same seed)
 
-### Windows
-
-The easiest option is to download the prebuilt `versus_gui.exe` or
-`versus.exe` from the [Releases page](https://github.com/UtkarshJoshiNtl/Versus/releases).
-
-To build from source, install the MinGW-w64 compiler (for example through
-MSYS2), then run:
-
-```bat
-build.bat
+```
+scene              scenario         left            right           ms L / ms R    speedup
+orbital_physics    close-encounter  kd              brute_force     0.05 / 0.04     x0.7
+orbital_physics    debris-field     kd              brute_force     77.6 / 678.9    x8.7
+orbital_physics    kessler          kd              brute_force     606.7 / 21208   x35.0
+cellular_biology   brians-brain     frontier_dirty  brute_grid      14.2 / 22.3     x1.6
+cellular_biology   growth-decay     frontier_dirty  brute_grid      5.4 / 19.7      x3.6
+cellular_biology   highlife         frontier_dirty  brute_grid      22.4 / 27.1     x1.2
+reaction_chemistry mix              cell_list       brute_force     10.0 / 7.4      x0.7
+reaction_chemistry fuel-rich        cell_list       brute_force     17.8 / 17.9     x1.0
+reaction_chemistry dense-core       cell_list       brute_force     26.2 / 33.1     x1.3
 ```
 
-This creates `versus_gui.exe` for opening the visual directly and `versus.exe`
-for running the visual or command-line benchmark.
+All pairs: **PARITY OK**.
 
-### Linux or macOS
+![cellular biology](assets/bio_growth.png)
 
-Install a C11 compiler and SDL2 development files, then run:
+*Growth-decay energy field — frontier_dirty only visits cells near active
+fronts, so it stays cheap even as the pattern fills the grid.*
 
-```sh
-make
-./versus
+![reaction chemistry](assets/chem_dense.png)
+
+*Dense-core reaction vessel — cell_list probes 27 neighboring grid cells per
+particle instead of all n² pairs.*
+
+![brian's brain](assets/bio_brain.gif)
+
+*Brian's Brain CA evolving — refractory states visible as dim cells.*
+
+## GUI (Windows)
+
+`versus.exe` — native Win32, arcade theme:
+
+- **START / STOP / RESET** — transport controls
+- **Knob** (or mouse wheel, or keys `1`–`3`) — switch scene
+- **Scenario combo** — switch sub-scenario
+- **Speed fader** — `0.1×` to `8×` simulation rate
+- **TUNABLES** — per-scene parameters (`dt`, `threshold`, `mu`, `reaction_dist`)
+  with hover tooltips; applied to both panels
+- **P1 / P2 panels** — strategy picker per panel, live `st/s`, events, work
+  units, and per-step cost
+- `SPACE` pause · `ESC` quit
+
+## CLI
+
+```
+versus --list-scenes                     # scenes, scenarios, strategies, params
+versus --bench [--steps N]               # headless benchmark, all scenes
+versus --scene kessler --bench           # one scenario
+versus --scene cellular_biology --scenario highlife \
+       --engine-left frontier_dirty --engine-right brute_grid
+versus --scene reaction_chemistry --dt 0.02 --reaction_dist 0.05
+versus --shot out --scene orbital_physics --scenario kessler --steps 250   # PPM render
+versus --shot seq --shot-frames 16 --shot-every 12                          # frame sequence
 ```
 
-The SDL2_ttf library is optional. Without it, the program uses its built-in
-bitmap font.
+## Build
 
-## Using the Windows window
-
-- **Start**, **Stop**, and **Reset** control the simulation. Reset returns both
-  panels to the same starting scene.
-- Each panel has its own engine selector above the viewport. Changing one does
-  not change the other.
-- Hover over controls and panel headings for short explanations.
-- **Remove on collision** controls whether colliding objects are removed.
-- The counters show the number of simulation steps, close conjunctions, and
-  collisions recorded by that panel.
-- Press **Space** to pause or resume. Press **Esc** to close the window.
-
-The two panels use the same scene and starting seed, but they advance at
-independent speeds. Their counters describe their own progress.
-
-## Benchmark
-
-The benchmark runs both chosen engines through the same fixed number of steps
-for each scenario and reports screening time and whether their conjunction and
-collision results agree:
-
-```sh
-./versus --bench --steps 300
-./versus --bench --steps 500 --engine-left kd --engine-right brute
+```
+make        # Linux binary (headless: --bench / --shot / --list-scenes)
+make win    # versus.exe via mingw-w64
 ```
 
-Available engine IDs are `kd`, `brute`, `grid`, `octree`, and `bvh`. To select a
-single scenario, add `--scene` followed by its ID, such as `--scene debris-field`.
-Use `./versus --list-scenes` to see the available scenarios.
+## Architecture
 
-The benchmark is useful for comparing measured work under the same step count.
-Small scenes can favor brute force because it has little setup overhead. Larger
-scenes can benefit from spatial indexes because they avoid checking every pair.
-When many objects are close together, every method still has to report many
-pairs.
+- `include/scene.h` — `ScenePlugin` interface: scenarios, state lifecycle,
+  strategy vtable, tunables, step, software renderer, stats
+- `src/simulation.c` — scene-agnostic panel: state + strategy + timing
+- `src/registry.c` — plugin registry
+- `src/scenes/<scene>/` — self-contained scene: `scene.c` + `data_structures/`
+- `src/gui/win32_ui.c` — Win32 front-end (owner-drawn arcade theme)
+- `src/main.c` — CLI parsing, `--bench`, `--shot`, GUI wiring
 
-## Other command-line settings
-
-The GUI uses the selected scene's normal settings to keep the focus on the data
-structures. The command line still exposes simulation and engine tuning for
-experiments:
-
-```text
---dt <value>                 simulation step size
---mu <value>                 central gravity strength
---threshold <value>          conjunction distance
---collision-dist <value>     collision distance
---remove-on-collision <0|1>  whether collisions remove objects
---seed <number>              starting random seed
---grid-cell <value>          grid cell size (0 selects automatically)
---octree-loose <value>       loose-octree factor
---octree-depth <number>      maximum octree depth
---bvh-leaf <number>          objects per BVH leaf
-```
+Adding a scene = one directory + one registry line. Adding a strategy = one
+file in `data_structures/` + one vtable entry.

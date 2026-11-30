@@ -1,67 +1,37 @@
 @echo off
-setlocal enabledelayedexpansion
-title Versus build
+rem Versus - scene comparison harness (MSVC, x64)
+rem Produces versus.exe next to this script.
 
-echo ================================================
-echo  Versus - Windows build (native Win32 UI)
-echo ================================================
-echo.
+setlocal
 
-REM --- if gcc is not on PATH, try the usual MinGW/MSYS2 spots ---
-where gcc >nul 2>nul
+where cl >nul 2>nul
 if errorlevel 1 (
-  if exist "C:\msys64\mingw64\bin\gcc.exe" set "PATH=C:\msys64\mingw64\bin;%PATH%"
-)
-if defined MINGW_HOME (
-  if exist "%MINGW_HOME%\bin\gcc.exe" set "PATH=%MINGW_HOME%\bin;%PATH%"
+    echo error: cl.exe not found. Run from a "x64 Native Tools Command Prompt".
+    exit /b 1
 )
 
-where gcc >nul 2>nul
-if errorlevel 1 (
-  echo [ERROR] gcc was not found on PATH.
-  echo.
-  echo   Install MSYS2, open the "MSYS2 MINGW64" shell, then run:
-  echo       pacman -S mingw-w64-x86_64-gcc
-  echo   and run this build.bat again from that shell.
-  echo.
-  pause
-  exit /b 1
-)
+if not exist obj mkdir obj
 
-echo Using compiler:
-gcc --version
-echo.
+set CFLAGS=/nologo /std:c11 /O2 /W4 /WX- /Iinclude /D_CRT_SECURE_NO_WARNINGS
+set SRCS=^src\simulation.c src\registry.c src\main.c^
+ src\scenes\orbital_physics\catalog.c^
+ src\scenes\orbital_physics\scene.c^
+ src\scenes\orbital_physics\data_structures\kd_tree.c^
+ src\scenes\orbital_physics\data_structures\spatial_hash.c^
+ src\scenes\orbital_physics\data_structures\brute_force.c^
+ src\scenes\cellular_biology\scene.c^
+ src\scenes\cellular_biology\data_structures\frontier_dirty.c^
+ src\scenes\cellular_biology\data_structures\tile_skipper.c^
+ src\scenes\cellular_biology\data_structures\brute_grid.c^
+ src\scenes\reaction_chemistry\scene.c^
+ src\scenes\reaction_chemistry\data_structures\cell_list.c^
+ src\scenes\reaction_chemistry\data_structures\sweep_prune.c^
+ src\scenes\reaction_chemistry\data_structures\brute_force.c^
+ src\gui\win32_ui.c
 
-set CFLAGS=-std=c11 -O2 -Wall -Wextra -Iinclude
-set SRCS=src\catalog.c src\physics.c src\kd_tree.c src\brute_force.c src\engine.c src\grid.c src\octree.c src\bvh.c src\scenes.c src\sim.c src\win32_ui.c src\main.c
-set LIBS=-lcomctl32 -lgdi32 -luser32 -lm
-
-echo [1/2] versus.exe      (console: GUI + --bench) ...
-gcc %CFLAGS% %SRCS% -o versus.exe %LIBS%
-if errorlevel 1 (
-  echo.
-  echo [ERROR] Build failed - see the compiler messages above.
-  echo.
-  pause
-  exit /b 1
-)
-
-echo [2/2] versus_gui.exe  (windowed: no console window) ...
-gcc %CFLAGS% %SRCS% -o versus_gui.exe -mwindows %LIBS%
-if errorlevel 1 (
-  echo.
-  echo [ERROR] Build failed - see the compiler messages above.
-  echo.
-  pause
-  exit /b 1
-)
+cl %CFLAGS% %SRCS% /Fe:versus.exe /link user32.lib gdi32.lib comctl32.lib
+if errorlevel 1 exit /b 1
 
 echo.
-echo Done.
-echo   versus_gui.exe          -> double-click, pure GUI window
-echo   versus.exe              -> same GUI + --bench table in the console
-echo   versus.exe --scene kessler
-echo   versus.exe --bench --steps 300
-echo.
-pause
+echo built versus.exe
 endlocal

@@ -1,5 +1,5 @@
 /* catalog.c - Module 1: doubly linked list */
-#include "catalog.h"
+#include "scenes/orbital_physics/catalog.h"
 #include <stdlib.h>
 
 void catalog_init(Catalog *c)
